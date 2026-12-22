@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>忘年会アイスクリームビンゴ</title>
+<title>31アイスビンゴ</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -23,7 +23,7 @@
   }
   .container { max-width: 960px; margin: 0 auto; }
   h1 { text-align: center; font-size: 1.45rem; margin: 6px 0 4px; color: var(--accent); }
-  .sub { text-align: center; font-size: 0.85rem; color: var(--muted); margin-bottom: 14px; }
+  .sub { text-align: left; font-size: 0.85rem; color: var(--muted); margin-bottom: 14px; }
   .card {
     background: var(--panel); border: 1px solid var(--border);
     border-radius: 12px; padding: 14px; margin-bottom: 14px;
@@ -264,8 +264,8 @@
 </head>
 <body>
 <div class="container">
-  <h1>忘年会アイスクリームビンゴ</h1>
-  <p class="sub" id="modeHint">アイスをドラッグ（またはタップ選択→マスをタップ）して25マスを埋めてください</p>
+  <h1>31アイスビンゴ</h1>
+  <p class="sub" id="modeHint">アイスをドラッグ（またはタップ選択→マスをタップ）して25マスを埋めてください<br>マスのアイスはタップで空きマスに戻ります</p>
 
   <div class="card">
     <div class="grid" id="grid"></div>
@@ -290,8 +290,8 @@
 
   <div class="card" id="submitCard">
     <div class="row">
-      <input type="text" class="name-input" id="playerName" placeholder="あなたの名前（例：山田）">
-      <button id="submitBtn" onclick="submitCard()">配列を送信して確定</button>
+      <input type="text" class="name-input" id="playerName" placeholder="名前を入力">
+      <button id="submitBtn" onclick="submitCard()">送信して確定</button>
     </div>
     <div id="submitMsg" class="status"></div>
     <div id="fallbackBox" class="hidden" style="margin-top:12px; text-align:center;">
@@ -312,7 +312,7 @@ const CONFIG = {
   displayOrder: "kana",
 
   // スマホでの長押しドラッグ判定時間（ミリ秒）。標準は約500ms
-  longPressMs: 100,
+  longPressMs: 180,
 
   // スプライト画像の設定（index.htmlと同じフォルダに配置）
   sprite: {
