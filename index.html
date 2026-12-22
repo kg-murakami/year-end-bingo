@@ -64,8 +64,8 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 3px;
-    gap: 2px;
+    padding: 2px 3px;
+    gap: 1px;
     overflow: hidden;
   }
 
@@ -113,9 +113,9 @@
   .ice-thumb {
     box-sizing: content-box;
     position: relative;
-    width: 74%;
+    width: 82%;
     height: 0;
-    padding: 0 0 63.43% 0;
+    padding: 0 0 70.29% 0;
     border: 0;
     overflow: hidden;
     background: #ffffff;
@@ -216,14 +216,15 @@
     .pool-scroll { padding: 5px; }
     .pool { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
     .cell, .chip { border-radius: 6px; }
-    .cell-inner, .chip-inner { padding: 1px 2px; gap: 1px; } /* ← 変更 */
+    .cell-inner, .chip-inner { padding: 1px 2px; gap: 1px; }
     .ice-thumb { border-radius: 4px; }
-    .cell-name, .chip-name { font-size: 7.5px; line-height: 1.08; max-height: 2.16em; } /* ← 変更 */
+    .cell-name, .chip-name { font-size: 7.5px; line-height: 1.08; max-height: 2.16em; }
     .cell.opened::after { width: 15px; height: 15px; line-height: 15px; font-size: 0.7rem; }
     .search-input { width: 100%; }
   }
   @media (max-width: 340px) {
-    .cell-name, .chip-name { font-size: 7px; line-height: 1.05; max-height: 2.1em; } /* ← 変更 */
+    .ice-thumb { width: 76%; padding: 0 0 65.14% 0; } /* ← 追加（極小画面の文字切れ防止） */
+    .cell-name, .chip-name { font-size: 7px; line-height: 1.05; max-height: 2.1em; }
   }
 </style>
 </head>
