@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>忘年会アイスクリームビンゴ</title>
+<title>31アイスビンゴ</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -64,8 +64,8 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 4px;
-    gap: 3px;
+    padding: 3px;
+    gap: 2px;
     overflow: hidden;
   }
 
@@ -113,9 +113,9 @@
   .ice-thumb {
     box-sizing: content-box;
     position: relative;
-    width: 60%;
+    width: 74%;
     height: 0;
-    padding: 0 0 51.43% 0;
+    padding: 0 0 63.43% 0;
     border: 0;
     overflow: hidden;
     background: #ffffff;
@@ -208,7 +208,7 @@
     background: var(--accent); color: #0f172a; font-weight: bold; font-size: 0.85rem;
   }
 
-  /* スマホ向け（1行5列に固定） */
+/* スマホ向け（1行5列に固定） */
   @media (max-width: 600px) {
     body { padding: 8px; }
     .card { padding: 10px 8px; }
@@ -216,20 +216,20 @@
     .pool-scroll { padding: 5px; }
     .pool { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
     .cell, .chip { border-radius: 6px; }
-    .cell-inner, .chip-inner { padding: 2px; gap: 2px; }
+    .cell-inner, .chip-inner { padding: 1px 2px; gap: 1px; } /* ← 変更 */
     .ice-thumb { border-radius: 4px; }
-    .cell-name, .chip-name { font-size: 8px; line-height: 1.1; max-height: 2.2em; }
+    .cell-name, .chip-name { font-size: 7.5px; line-height: 1.08; max-height: 2.16em; } /* ← 変更 */
     .cell.opened::after { width: 15px; height: 15px; line-height: 15px; font-size: 0.7rem; }
     .search-input { width: 100%; }
   }
   @media (max-width: 340px) {
-    .cell-name, .chip-name { font-size: 7.5px; line-height: 1.05; max-height: 2.1em; }
+    .cell-name, .chip-name { font-size: 7px; line-height: 1.05; max-height: 2.1em; } /* ← 変更 */
   }
 </style>
 </head>
 <body>
 <div class="container">
-  <h1>忘年会アイスクリームビンゴ</h1>
+  <h1>31アイスビンゴ</h1>
   <p class="sub" id="modeHint">アイスをドラッグ（またはタップ選択→マスをタップ）して25マスを埋めてください</p>
 
   <div class="card">
