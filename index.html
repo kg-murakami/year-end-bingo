@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>31アイスビンゴ</title>
+<title>忘年会アイスクリームビンゴ</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -44,6 +44,8 @@
     min-width: 0;
     border-radius: 8px;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     transition: 0.15s;
     overflow: hidden;
   }
@@ -76,8 +78,8 @@
   }
   .cell.filled {
     border-style: solid;
-    border-color: var(--border); /* ← 青い枠線を通常のグレーに変更 */
-    background: #0f172a;         /* ← 濃い青の背景を空きマスと同じ色に変更 */
+    border-color: var(--border);
+    background: #0f172a;
     cursor: grab;
   }
   .cell.drag-over {
@@ -130,6 +132,8 @@
     max-height: none;
     pointer-events: none;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     -webkit-user-drag: none;
   }
 
@@ -186,6 +190,28 @@
     font-weight: bold;
   }
 
+  /* スマホ長押しドラッグ中のゴースト表示 */
+  .drag-ghost {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(1.06);
+    opacity: 0.92;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    background: #334155;
+    color: var(--text);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 3px;
+    gap: 1px;
+  }
+
   .row {
     display: flex; gap: 8px; flex-wrap: wrap;
     justify-content: center; align-items: center; margin-top: 12px;
@@ -199,6 +225,14 @@
     cursor: pointer; background: var(--accent); color: #0f172a; transition: 0.15s;
   }
   button.secondary { background: #334155; color: var(--text); }
+  button.btn-rainbow {
+    padding: 7px 13px;
+    background:
+      linear-gradient(#334155, #334155) padding-box,
+      linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de) border-box;
+    border: 3px solid transparent;
+    color: var(--text);
+  }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
   .status { text-align: center; margin-top: 10px; font-size: 0.9rem; font-weight: bold; }
   .warn { text-align: center; margin-top: 8px; font-size: 0.8rem; color: #fbbf24; }
@@ -208,7 +242,7 @@
     background: var(--accent); color: #0f172a; font-weight: bold; font-size: 0.85rem;
   }
 
-/* スマホ向け（1行5列に固定） */
+  /* スマホ向け（1行5列に固定） */
   @media (max-width: 600px) {
     body { padding: 8px; }
     .card { padding: 10px 8px; }
@@ -216,21 +250,21 @@
     .pool-scroll { padding: 5px; }
     .pool { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
     .cell, .chip { border-radius: 6px; }
-    .cell-inner, .chip-inner { padding: 1px 2px; gap: 1px; }
+    .cell-inner, .chip-inner, .drag-ghost { padding: 1px 2px; gap: 1px; }
     .ice-thumb { border-radius: 4px; }
     .cell-name, .chip-name { font-size: 7.5px; line-height: 1.08; max-height: 2.16em; }
     .cell.opened::after { width: 15px; height: 15px; line-height: 15px; font-size: 0.7rem; }
     .search-input { width: 100%; }
   }
   @media (max-width: 340px) {
-    .ice-thumb { width: 76%; padding: 0 0 65.14% 0; } /* ← 追加（極小画面の文字切れ防止） */
+    .ice-thumb { width: 76%; padding: 0 0 65.14% 0; }
     .cell-name, .chip-name { font-size: 7px; line-height: 1.05; max-height: 2.1em; }
   }
 </style>
 </head>
 <body>
 <div class="container">
-  <h1>31アイスビンゴ</h1>
+  <h1>忘年会アイスクリームビンゴ</h1>
   <p class="sub" id="modeHint">アイスをドラッグ（またはタップ選択→マスをタップ）して25マスを埋めてください</p>
 
   <div class="card">
@@ -249,7 +283,7 @@
     </div>
     <div id="imgWarn" class="warn hidden"></div>
     <div class="row">
-      <button class="secondary" onclick="fillRandom()">ランダムに埋める</button>
+      <button class="btn-rainbow" onclick="fillRandom()">残りをランダムに埋める</button>
       <button class="secondary" onclick="clearBoard()">すべてクリア</button>
     </div>
   </div>
@@ -276,6 +310,9 @@ const CONFIG = {
 
   // 選択肢の表示順: "kana"（五十音順・順位ネタバレ防止） / "shuffle" / "source"
   displayOrder: "kana",
+
+  // スマホでの長押しドラッグ判定時間（ミリ秒）。標準は約500ms
+  longPressMs: 180,
 
   // スプライト画像の設定（index.htmlと同じフォルダに配置）
   sprite: {
@@ -401,6 +438,7 @@ const CONFIG = {
 
 const itemMap = new Map(CONFIG.items.map(it => [it.name, it]));
 const displayItems = buildDisplayItems();
+const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 
 let board = Array(25).fill(null);
 let opened = Array(25).fill(false);
@@ -408,6 +446,155 @@ let locked = false;
 let selectedChip = null;
 let dragSource = null; // { type: 'pool'|'cell', value: string|number }
 let imgWarnShown = false;
+
+// スマホ用カスタム長押しドラッグの状態
+let suppressClickUntil = 0;
+let touchState = {
+  timer: null,
+  active: false,
+  startX: 0,
+  startY: 0,
+  lastX: 0,
+  lastY: 0,
+  ghost: null,
+  sourceEl: null,
+  hoverCell: null
+};
+
+function clearTouchTimer() {
+  if (touchState.timer) {
+    clearTimeout(touchState.timer);
+    touchState.timer = null;
+  }
+}
+
+function setHoverCell(cell) {
+  if (touchState.hoverCell && touchState.hoverCell !== cell) {
+    touchState.hoverCell.classList.remove('drag-over');
+  }
+  touchState.hoverCell = cell || null;
+  if (touchState.hoverCell) {
+    touchState.hoverCell.classList.add('drag-over');
+  }
+}
+
+function startTouchDrag(el, source, x, y) {
+  if (locked) return;
+  touchState.active = true;
+  dragSource = source;
+  if (navigator.vibrate) navigator.vibrate(15);
+
+  const rect = el.getBoundingClientRect();
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.height = `${rect.height}px`;
+  ghost.style.left = `${x}px`;
+  ghost.style.top = `${y}px`;
+  const inner = el.querySelector('.chip-inner, .cell-inner');
+  if (inner) {
+    Array.from(inner.childNodes).forEach(node => ghost.appendChild(node.cloneNode(true)));
+  }
+  document.body.appendChild(ghost);
+  touchState.ghost = ghost;
+  el.style.opacity = '0.4';
+  touchState.sourceEl = el;
+}
+
+function endTouchDrag(shouldDrop, clientX, clientY) {
+  clearTouchTimer();
+  if (!touchState.active) return;
+
+  if (touchState.ghost) {
+    touchState.ghost.remove();
+    touchState.ghost = null;
+  }
+  if (touchState.sourceEl) {
+    touchState.sourceEl.style.opacity = '';
+    touchState.sourceEl = null;
+  }
+
+  let dropTargetIdx = null;
+  if (shouldDrop && clientX != null && clientY != null) {
+    const targetEl = document.elementFromPoint(clientX, clientY);
+    const cellEl = targetEl ? targetEl.closest('.cell') : null;
+    if (cellEl && cellEl.dataset.index !== undefined) {
+      dropTargetIdx = Number(cellEl.dataset.index);
+    }
+  }
+  setHoverCell(null);
+  touchState.active = false;
+  suppressClickUntil = Date.now() + 350;
+
+  if (dropTargetIdx !== null && !Number.isNaN(dropTargetIdx)) {
+    handleDrop(dropTargetIdx);
+  } else {
+    dragSource = null;
+  }
+}
+
+function attachTouchDrag(el, source) {
+  el.addEventListener('touchstart', e => {
+    if (locked || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    clearTouchTimer();
+    touchState.startX = touch.clientX;
+    touchState.startY = touch.clientY;
+    touchState.lastX = touch.clientX;
+    touchState.lastY = touch.clientY;
+
+    touchState.timer = setTimeout(() => {
+      touchState.timer = null;
+      startTouchDrag(el, source, touchState.lastX, touchState.lastY);
+    }, CONFIG.longPressMs);
+  }, { passive: true });
+}
+
+document.addEventListener('touchmove', e => {
+  if (!touchState.timer && !touchState.active) return;
+  if (e.touches.length > 1) {
+    endTouchDrag(false, null, null);
+    return;
+  }
+  const touch = e.touches[0];
+  if (!touch) return;
+  touchState.lastX = touch.clientX;
+  touchState.lastY = touch.clientY;
+
+  if (!touchState.active) {
+    // 判定時間前に指が大きく動いたら通常スクロールを優先
+    const dx = touch.clientX - touchState.startX;
+    const dy = touch.clientY - touchState.startY;
+    if (Math.hypot(dx, dy) > 8) {
+      clearTouchTimer();
+    }
+    return;
+  }
+
+  e.preventDefault();
+  if (touchState.ghost) {
+    touchState.ghost.style.left = `${touch.clientX}px`;
+    touchState.ghost.style.top = `${touch.clientY}px`;
+  }
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  const cell = el ? el.closest('.cell') : null;
+  setHoverCell(cell);
+}, { passive: false });
+
+document.addEventListener('touchend', e => {
+  const touch = (e.changedTouches && e.changedTouches[0]) || null;
+  endTouchDrag(true, touch ? touch.clientX : null, touch ? touch.clientY : null);
+});
+
+document.addEventListener('touchcancel', () => {
+  endTouchDrag(false, null, null);
+});
+
+document.addEventListener('contextmenu', e => {
+  if (!locked && e.target.closest('.chip, .cell')) {
+    e.preventDefault();
+  }
+});
 
 function buildDisplayItems() {
   const arr = [...CONFIG.items];
@@ -453,6 +640,8 @@ function renderGrid() {
   board.forEach((val, i) => {
     const cell = document.createElement('div');
     cell.className = 'cell' + (val ? ' filled' : '') + (opened[i] ? ' opened' : '');
+    cell.dataset.index = String(i);
+
     const inner = document.createElement('div');
     inner.className = 'cell-inner';
 
@@ -473,11 +662,14 @@ function renderGrid() {
     cell.appendChild(inner);
 
     if (!locked && val) {
-      cell.draggable = true;
-      cell.ondragstart = e => {
-        dragSource = { type: 'cell', value: i };
-        if (e.dataTransfer) e.dataTransfer.setData('text/plain', val);
-      };
+      attachTouchDrag(cell, { type: 'cell', value: i });
+      if (!isCoarsePointer) {
+        cell.draggable = true;
+        cell.ondragstart = e => {
+          dragSource = { type: 'cell', value: i };
+          if (e.dataTransfer) e.dataTransfer.setData('text/plain', val);
+        };
+      }
     }
     if (!locked) {
       cell.ondragover = e => {
@@ -500,6 +692,7 @@ function renderGrid() {
       };
     }
     cell.onclick = () => {
+      if (Date.now() < suppressClickUntil) return;
       if (locked) {
         opened[i] = !opened[i];
         renderGrid();
@@ -528,8 +721,9 @@ function renderPool() {
 
   displayItems.forEach(item => {
     if (query && !item.name.toLowerCase().includes(query)) return;
+    const isUsed = used.has(item.name);
     const chip = document.createElement('div');
-    chip.className = 'chip' + (used.has(item.name) ? ' used' : '') + (selectedChip === item.name ? ' active' : '');
+    chip.className = 'chip' + (isUsed ? ' used' : '') + (selectedChip === item.name ? ' active' : '');
     chip.title = item.name;
 
     const inner = document.createElement('div');
@@ -541,13 +735,19 @@ function renderPool() {
     inner.appendChild(span);
     chip.appendChild(inner);
 
-    chip.draggable = !used.has(item.name) && !locked;
-    chip.ondragstart = e => {
-      dragSource = { type: 'pool', value: item.name };
-      if (e.dataTransfer) e.dataTransfer.setData('text/plain', item.name);
-    };
+    if (!isUsed && !locked) {
+      attachTouchDrag(chip, { type: 'pool', value: item.name });
+      if (!isCoarsePointer) {
+        chip.draggable = true;
+        chip.ondragstart = e => {
+          dragSource = { type: 'pool', value: item.name };
+          if (e.dataTransfer) e.dataTransfer.setData('text/plain', item.name);
+        };
+      }
+    }
     chip.onclick = () => {
-      if (used.has(item.name) || locked) return;
+      if (Date.now() < suppressClickUntil) return;
+      if (isUsed || locked) return;
       selectedChip = (selectedChip === item.name) ? null : item.name;
       renderPool();
     };
@@ -578,8 +778,26 @@ function handleDrop(targetIdx) {
 
 function fillRandom() {
   if (locked) return;
-  const shuffled = CONFIG.items.map(it => it.name).sort(() => Math.random() - 0.5);
-  board = shuffled.slice(0, 25);
+  const emptyIndices = [];
+  const used = new Set();
+  board.forEach((val, i) => {
+    if (val) used.add(val);
+    else emptyIndices.push(i);
+  });
+  if (emptyIndices.length === 0) return;
+
+  const candidates = CONFIG.items
+    .map(it => it.name)
+    .filter(name => !used.has(name));
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+
+  emptyIndices.forEach((cellIdx, k) => {
+    if (k < candidates.length) board[cellIdx] = candidates[k];
+  });
+  selectedChip = null;
   renderGrid();
   renderPool();
 }
