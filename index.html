@@ -474,3 +474,184 @@ function renderGrid() {
     if (!locked && val) {
       cell.draggable = true;
       cell.ondragstart = e => {
+        dragSource = { type: 'cell', value: i };
+        if (e.dataTransfer) e.dataTransfer.setData('text/plain', val);
+      };
+    }
+    if (!locked) {
+      cell.ondragover = e => {
+        e.preventDefault();
+        cell.classList.add('drag-over');
+      };
+      cell.ondragleave = e => {
+        if (!cell.contains(e.relatedTarget)) cell.classList.remove('drag-over');
+      };
+      cell.ondrop = e => {
+        e.preventDefault();
+        cell.classList.remove('drag-over');
+        handleDrop(i);
+      };
+      cell.ondblclick = () => {
+        board[i] = null;
+        selectedChip = null;
+        renderGrid();
+        renderPool();
+      };
+    }
+    cell.onclick = () => {
+      if (locked) {
+        opened[i] = !opened[i];
+        renderGrid();
+        checkBingo();
+        return;
+      }
+      if (selectedChip) {
+        placeItem(i, selectedChip);
+        selectedChip = null;
+      } else if (board[i]) {
+        board[i] = null;
+      }
+      renderGrid();
+      renderPool();
+    };
+    grid.appendChild(cell);
+  });
+  document.getElementById('countText').textContent = `${board.filter(Boolean).length} / 25 マス`;
+}
+
+function renderPool() {
+  const pool = document.getElementById('pool');
+  pool.innerHTML = '';
+  const used = new Set(board.filter(Boolean));
+  const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+
+  displayItems.forEach(item => {
+    if (query && !item.name.toLowerCase().includes(query)) return;
+    const chip = document.createElement('div');
+    chip.className = 'chip' + (used.has(item.name) ? ' used' : '') + (selectedChip === item.name ? ' active' : '');
+    chip.title = item.name;
+
+    const inner = document.createElement('div');
+    inner.className = 'chip-inner';
+    inner.appendChild(createThumb(item));
+    const span = document.createElement('span');
+    span.className = 'chip-name';
+    span.textContent = item.name;
+    inner.appendChild(span);
+    chip.appendChild(inner);
+
+    chip.draggable = !used.has(item.name) && !locked;
+    chip.ondragstart = e => {
+      dragSource = { type: 'pool', value: item.name };
+      if (e.dataTransfer) e.dataTransfer.setData('text/plain', item.name);
+    };
+    chip.onclick = () => {
+      if (used.has(item.name) || locked) return;
+      selectedChip = (selectedChip === item.name) ? null : item.name;
+      renderPool();
+    };
+    pool.appendChild(chip);
+  });
+}
+
+function placeItem(cellIndex, itemName) {
+  const existingIdx = board.indexOf(itemName);
+  if (existingIdx !== -1) board[existingIdx] = null;
+  board[cellIndex] = itemName;
+}
+
+function handleDrop(targetIdx) {
+  if (!dragSource || locked) return;
+  if (dragSource.type === 'pool') {
+    placeItem(targetIdx, dragSource.value);
+  } else if (dragSource.type === 'cell') {
+    const fromIdx = dragSource.value;
+    const tmp = board[targetIdx];
+    board[targetIdx] = board[fromIdx];
+    board[fromIdx] = tmp;
+  }
+  dragSource = null;
+  renderGrid();
+  renderPool();
+}
+
+function fillRandom() {
+  if (locked) return;
+  const shuffled = CONFIG.items.map(it => it.name).sort(() => Math.random() - 0.5);
+  board = shuffled.slice(0, 25);
+  renderGrid();
+  renderPool();
+}
+
+function clearBoard() {
+  if (locked) return;
+  board = Array(25).fill(null);
+  renderGrid();
+  renderPool();
+}
+
+async function submitCard() {
+  const name = document.getElementById('playerName').value.trim();
+  const msg = document.getElementById('submitMsg');
+  if (!name) { msg.style.color = '#f87171'; msg.textContent = '名前を入力してください。'; return; }
+  if (board.some(v => !v)) { msg.style.color = '#f87171'; msg.textContent = '25マスすべて埋めてください。'; return; }
+
+  const cardText = board.join(',');
+  document.getElementById('submitBtn').disabled = true;
+  msg.style.color = 'var(--accent2)';
+  msg.textContent = '送信中...';
+
+  const params = new URLSearchParams();
+  params.append(CONFIG.nameEntryId, name);
+  params.append(CONFIG.cardEntryId, cardText);
+
+  try {
+    if (CONFIG.formUrl.includes('YOUR_FORM_ID')) {
+      throw new Error('フォームURLが未設定のためローカル確定のみ行いました');
+    }
+    await fetch(CONFIG.formUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString()
+    });
+    msg.style.color = '#34d399';
+    msg.textContent = `送信完了！${name}さんのカードを確定しました。`;
+  } catch (e) {
+    msg.style.color = '#fbbf24';
+    msg.textContent = '送信を確認できなかった場合は、下のバックアップコードを主催者に送ってください。';
+  }
+
+  locked = true;
+  document.getElementById('poolCard').classList.add('hidden');
+  document.getElementById('playerName').disabled = true;
+  document.getElementById('modeHint').textContent = '確定済み：発表されたマスをタップして穴をあけてください';
+  document.getElementById('backupCode').value = `${name}\t${cardText}`;
+  document.getElementById('fallbackBox').classList.remove('hidden');
+  document.getElementById('playStatus').classList.remove('hidden');
+  checkBingo();
+  renderGrid();
+}
+
+function checkBingo() {
+  const lines = [
+    [0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],
+    [0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],
+    [0,6,12,18,24],[4,8,12,16,20]
+  ];
+  let bingo = 0, reach = 0;
+  lines.forEach(l => {
+    const cnt = l.filter(i => opened[i]).length;
+    if (cnt === 5) bingo++;
+    else if (cnt === 4) reach++;
+  });
+  const el = document.getElementById('playStatus');
+  if (bingo > 0) el.innerHTML = `<span class="badge">🎉 ${bingo} BINGO!!</span>` + (reach ? `（リーチ ${reach}）` : '');
+  else if (reach > 0) el.textContent = `リーチ！ (${reach}ライン)`;
+  else el.textContent = 'プレイ中（発表されたマスをタップ）';
+}
+
+init();
+</script>
+</body>
+</html>
